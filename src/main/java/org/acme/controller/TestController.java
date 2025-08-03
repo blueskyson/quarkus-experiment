@@ -1,11 +1,14 @@
 package org.acme.controller;
 
 import org.acme.auth.RequirePermission;
+import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Response;
 
+@SecurityRequirement(name = "sso-url")
+@SecurityRequirement(name = "sso-token")
 @Path("/test")
 public class TestController {
 

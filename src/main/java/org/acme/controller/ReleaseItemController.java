@@ -13,10 +13,13 @@ import org.acme.entity.Release;
 import org.acme.entity.ReleaseItem;
 import org.acme.repo.ReleaseItemRepository;
 import org.acme.repo.ReleaseRepository;
+import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 
 @Path("/release-items")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@SecurityRequirement(name = "sso-url")
+@SecurityRequirement(name = "sso-token")
 public class ReleaseItemController {
 
     @Inject

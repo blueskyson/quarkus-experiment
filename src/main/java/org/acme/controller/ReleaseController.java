@@ -3,7 +3,6 @@ package org.acme.controller;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
-import jakarta.ws.rs.core.MediaType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,8 +12,13 @@ import java.util.UUID;
 
 import org.acme.entity.Release;
 import org.acme.repo.ReleaseRepository;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 
 @Path("/releases")
+@SecurityRequirement(name = "sso-url")
+@SecurityRequirement(name = "sso-token")
 public class ReleaseController {
 
     @Inject
@@ -22,6 +26,8 @@ public class ReleaseController {
 
     @POST
     @Transactional
+    @Operation(summary = "Say Hello", description = "Say hello to the user by name")
+    @APIResponse(responseCode = "200", description = "成功回應")
     public Release createRelease(Release release) {
         if (release.getId() == null) {
             release.setId(UUID.randomUUID());
