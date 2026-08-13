@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session Auth Demo</title>
+<style>
+	body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; }
+	label { display: block; margin-top: 0.75rem; }
+	input { width: 100%; padding: 0.4rem; box-sizing: border-box; }
+	button { margin-top: 1rem; padding: 0.5rem 1rem; }
+	pre { background: #f2f2f2; padding: 0.75rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h1>Session Auth Demo</h1>
+<p id="status">Checking session...</p>
+
+<form id="login-form">
+	<label>Username <input id="username" value="admin"></label>
+	<label>Password <input id="password" type="password" value="admin"></label>
+	<button type="submit">Login</button>
+</form>
+
+<button id="logout-btn" style="display:none">Logout</button>
+
+<pre id="log"></pre>
+
+<script>
+	const statusEl = document.getElementById('status');
+	const formEl = document.getElementById('login-form');
+	const logoutBtn = document.getElementById('logout-btn');
+	const logEl = document.getElementById('log');
+
+	function log(message) {
+		logEl.textContent = message + '\n' + logEl.textContent;
+	}
+
+	async function fetchCsrfToken() {
+		const res = await fetch('/api/csrf');
+		return res.json();
+	}
+
+	async function fetchMe() {
+		const res = await fetch('/api/me');
+		return res.status === 200 ? res.json() : null;
+	}
+
+	async function refreshStatus() {
+		const user = await fetchMe();
+		if (user) {
+			statusEl.textContent = `Logged in as "${user.username}" [${user.roles.join(', ')}]`;
+			formEl.style.display = 'none';
+			logoutBtn.style.display = 'inline-block';
+		} else {
+			statusEl.textContent = 'Not logged in';
+			formEl.style.display = 'block';
+			logoutBtn.style.display = 'none';
+		}
+	}
+
+	formEl.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/login', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				[csrf.headerName]: csrf.token
+			},
+			body: JSON.stringify({
+				username: document.getElementById('username').value,
+				password: document.getElementById('password').value
+			})
+		});
+		log(`POST /api/login -> ${res.status}`);
+		await refreshStatus();
+	});
+
+	logoutBtn.addEventListener('click', async () => {
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/logout', {
+			method: 'POST',
+			headers: { [csrf.headerName]: csrf.token }
+		});
+		log(`POST /api/logout -> ${res.status}`);
+		await refreshStatus();
+	});
+
+	refreshStatus();
+</script>
+
+</body>
+</html>
