@@ -41,7 +41,7 @@ public class SecurityConfig {
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository) throws Exception {
 		http
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/hello", "/app.html", "/api/login", "/api/csrf").permitAll()
+				.requestMatchers("/hello", "/app.html", "/storage.html", "/api/login", "/api/csrf").permitAll()
 				.anyRequest().authenticated()
 			)
 			.sessionManagement(session -> session

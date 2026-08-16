@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MinIO Storage Demo</title>
+<style>
+	body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+	label { display: block; margin-top: 0.75rem; }
+	input { width: 100%; padding: 0.4rem; box-sizing: border-box; }
+	button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+	#dropzone { border: 2px dashed #999; border-radius: 8px; padding: 24px; text-align: center; color: #666; margin: 1rem 0; }
+	#dropzone.drag { border-color: #3366ff; color: #3366ff; background: #f0f4ff; }
+	table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+	th, td { text-align: left; padding: 0.4rem; border-bottom: 1px solid #ddd; font-size: 0.9em; }
+	.delete-btn { color: #c0392b; background: none; border: 1px solid #c0392b; border-radius: 4px; padding: 0.25rem 0.6rem; margin: 0; }
+	.link-btn { color: #2c6fbb; }
+	pre { background: #f2f2f2; padding: 0.75rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h1>MinIO Storage Demo</h1>
+<p id="status">Checking session...</p>
+
+<form id="login-form">
+	<label>Username <input id="username" value="admin"></label>
+	<label>Password <input id="password" type="password" value="admin"></label>
+	<button type="submit">Login</button>
+</form>
+
+<button id="logout-btn" style="display:none">Logout</button>
+
+<div id="storage-panel" style="display:none">
+	<div id="dropzone">Drag & drop a file here, or click to choose</div>
+	<input type="file" id="fileInput" style="display:none">
+
+	<table>
+		<thead><tr><th>Name</th><th>Size</th><th>Last Modified</th><th></th></tr></thead>
+		<tbody id="objectList"></tbody>
+	</table>
+</div>
+
+<pre id="log"></pre>
+
+<script>
+	const statusEl = document.getElementById('status');
+	const formEl = document.getElementById('login-form');
+	const logoutBtn = document.getElementById('logout-btn');
+	const storagePanel = document.getElementById('storage-panel');
+	const dropzone = document.getElementById('dropzone');
+	const fileInput = document.getElementById('fileInput');
+	const objectList = document.getElementById('objectList');
+	const logEl = document.getElementById('log');
+
+	function log(message) {
+		logEl.textContent = message + '\n' + logEl.textContent;
+	}
+
+	function formatSize(bytes) {
+		if (bytes < 1024) return bytes + ' B';
+		const units = ['KB', 'MB', 'GB'];
+		let i = -1;
+		do { bytes /= 1024; i++; } while (bytes >= 1024 && i < units.length - 1);
+		return bytes.toFixed(1) + ' ' + units[i];
+	}
+
+	async function fetchCsrfToken() {
+		const res = await fetch('/api/csrf');
+		return res.json();
+	}
+
+	async function fetchMe() {
+		const res = await fetch('/api/me');
+		return res.status === 200 ? res.json() : null;
+	}
+
+	async function refreshStatus() {
+		const user = await fetchMe();
+		if (user) {
+			statusEl.textContent = `Logged in as "${user.username}" [${user.roles.join(', ')}]`;
+			formEl.style.display = 'none';
+			logoutBtn.style.display = 'inline-block';
+			storagePanel.style.display = 'block';
+			await loadObjects();
+		} else {
+			statusEl.textContent = 'Not logged in';
+			formEl.style.display = 'block';
+			logoutBtn.style.display = 'none';
+			storagePanel.style.display = 'none';
+		}
+	}
+
+	formEl.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/login', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				[csrf.headerName]: csrf.token
+			},
+			body: JSON.stringify({
+				username: document.getElementById('username').value,
+				password: document.getElementById('password').value
+			})
+		});
+		log(`POST /api/login -> ${res.status}`);
+		await refreshStatus();
+	});
+
+	logoutBtn.addEventListener('click', async () => {
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/logout', {
+			method: 'POST',
+			headers: { [csrf.headerName]: csrf.token }
+		});
+		log(`POST /api/logout -> ${res.status}`);
+		await refreshStatus();
+	});
+
+	dropzone.addEventListener('click', () => fileInput.click());
+	fileInput.addEventListener('change', () => {
+		if (fileInput.files.length > 0) uploadFile(fileInput.files[0]);
+	});
+	['dragenter', 'dragover'].forEach(evt =>
+		dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+	['dragleave', 'drop'].forEach(evt =>
+		dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+	dropzone.addEventListener('drop', e => {
+		const file = e.dataTransfer.files[0];
+		if (file) uploadFile(file);
+	});
+
+	async function uploadFile(file) {
+		const csrf = await fetchCsrfToken();
+		const formData = new FormData();
+		formData.append('file', file);
+		const res = await fetch('/api/storage', {
+			method: 'POST',
+			headers: { [csrf.headerName]: csrf.token },
+			body: formData
+		});
+		log(`POST /api/storage (${file.name}) -> ${res.status}`);
+		fileInput.value = '';
+		await loadObjects();
+	}
+
+	async function loadObjects() {
+		const res = await fetch('/api/storage');
+		const objects = await res.json();
+		objectList.innerHTML = '';
+		for (const obj of objects) {
+			const tr = document.createElement('tr');
+
+			const nameTd = document.createElement('td');
+			const link = document.createElement('a');
+			link.href = '#';
+			link.className = 'link-btn';
+			link.textContent = obj.name;
+			link.addEventListener('click', async e => {
+				e.preventDefault();
+				const url = await (await fetch('/api/storage/' + encodeURIComponent(obj.name) + '/url')).text();
+				window.open(url, '_blank');
+			});
+			nameTd.appendChild(link);
+
+			const sizeTd = document.createElement('td');
+			sizeTd.textContent = formatSize(obj.size);
+
+			const dateTd = document.createElement('td');
+			dateTd.textContent = obj.lastModified ? new Date(obj.lastModified).toLocaleString() : '';
+
+			const actionTd = document.createElement('td');
+			const delBtn = document.createElement('button');
+			delBtn.className = 'delete-btn';
+			delBtn.textContent = 'Delete';
+			delBtn.addEventListener('click', () => deleteObject(obj.name));
+			actionTd.appendChild(delBtn);
+
+			tr.append(nameTd, sizeTd, dateTd, actionTd);
+			objectList.appendChild(tr);
+		}
+	}
+
+	async function deleteObject(name) {
+		if (!confirm(`Delete "${name}"?`)) return;
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/storage/' + encodeURIComponent(name), {
+			method: 'DELETE',
+			headers: { [csrf.headerName]: csrf.token }
+		});
+		log(`DELETE /api/storage/${name} -> ${res.status}`);
+		await loadObjects();
+	}
+
+	refreshStatus();
+</script>
+
+</body>
+</html>
