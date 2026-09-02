@@ -15,6 +15,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -28,10 +29,24 @@ public class AuthController {
 
 	private final AuthenticationManager authenticationManager;
 	private final SecurityContextRepository securityContextRepository;
+	private final UserRepository userRepository;
+	private final PasswordEncoder passwordEncoder;
 
-	public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository) {
+	public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository,
+			UserRepository userRepository, PasswordEncoder passwordEncoder) {
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
+		this.userRepository = userRepository;
+		this.passwordEncoder = passwordEncoder;
+	}
+
+	// Exists mainly so the AuditLog POC has a POST endpoint that actually
+	// performs a repository INSERT to audit (login only reads).
+	@PostMapping("/api/register")
+	public ResponseEntity<UserResponse> register(@RequestBody LoginRequest registration) {
+		AppUser user = userRepository.save(
+				new AppUser(registration.username(), passwordEncoder.encode(registration.password()), "USER"));
+		return ResponseEntity.status(HttpStatus.CREATED).body(new UserResponse(user.getUsername(), List.of("ROLE_USER")));
 	}
 
 	@GetMapping("/api/csrf")

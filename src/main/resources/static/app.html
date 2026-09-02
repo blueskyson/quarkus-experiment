@@ -4,33 +4,94 @@
 <meta charset="utf-8">
 <title>Session Auth Demo</title>
 <style>
-	body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; }
+	body { font-family: system-ui, sans-serif; max-width: 64rem; margin: 3rem auto; padding: 0 1rem; }
+	.auth-section { max-width: 28rem; }
 	label { display: block; margin-top: 0.75rem; }
 	input { width: 100%; padding: 0.4rem; box-sizing: border-box; }
 	button { margin-top: 1rem; padding: 0.5rem 1rem; }
 	pre { background: #f2f2f2; padding: 0.75rem; white-space: pre-wrap; }
+
+	.audit-section { margin-top: 3rem; }
+	.audit-section table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.75rem; }
+	.audit-section th, .audit-section td { border: 1px solid #ddd; padding: 0.35rem 0.5rem; text-align: left; white-space: nowrap; }
+	.audit-section th { background: #f2f2f2; }
+	.audit-section tr.type-HTTP_REQUEST { background: #f8fbff; }
+	.audit-section tr.type-HTTP_RESPONSE { background: #eef5ff; }
+	.audit-section tr.type-REPOSITORY { background: #fffaf0; }
+	.audit-section .hint { color: #666; font-size: 0.85rem; }
+	.audit-section td.body { white-space: pre-wrap; max-width: 20rem; }
+
+	.users-section { margin-top: 3rem; }
+	.users-section table { width: 100%; max-width: 32rem; border-collapse: collapse; margin-top: 0.75rem; }
+	.users-section th, .users-section td { border: 1px solid #ddd; padding: 0.35rem 0.5rem; text-align: left; }
+	.users-section th { background: #f2f2f2; }
+	.users-section form { display: flex; gap: 0.5rem; align-items: flex-end; max-width: 32rem; }
+	.users-section form label { flex: 1; margin-top: 0; }
+	.users-section form button { margin-top: 0; }
+	.users-section button.delete { padding: 0.2rem 0.5rem; margin-top: 0; }
 </style>
 </head>
 <body>
 
 <h1>Session Auth Demo</h1>
-<p id="status">Checking session...</p>
 
-<form id="login-form">
-	<label>Username <input id="username" value="admin"></label>
-	<label>Password <input id="password" type="password" value="admin"></label>
-	<button type="submit">Login</button>
-</form>
+<div class="auth-section">
+	<p id="status">Checking session...</p>
 
-<button id="logout-btn" style="display:none">Logout</button>
+	<form id="login-form">
+		<label>Username <input id="username" value="admin"></label>
+		<label>Password <input id="password" type="password" value="admin"></label>
+		<button type="submit">Login</button>
+	</form>
 
-<pre id="log"></pre>
+	<button id="logout-btn" style="display:none">Logout</button>
+
+	<pre id="log"></pre>
+</div>
+
+<div class="users-section">
+	<h2>Users</h2>
+	<p class="hint">Insert/delete demo for the audit log below. Requires login.</p>
+	<form id="create-user-form">
+		<label>Username <input id="new-username" required></label>
+		<label>Password <input id="new-password" type="password" required></label>
+		<button type="submit">Create (INSERT)</button>
+	</form>
+	<table>
+		<thead><tr><th>ID</th><th>Username</th><th>Role</th><th></th></tr></thead>
+		<tbody id="users-body">
+			<tr><td colspan="4">Loading...</td></tr>
+		</tbody>
+	</table>
+</div>
+
+<div class="audit-section">
+	<h2>Audit Log</h2>
+	<p class="hint">Writes are async, so a new entry may take a moment to appear — click Refresh if it's not there yet. Requires login.</p>
+	<button id="refresh-audit">Refresh</button>
+	<table>
+		<thead>
+			<tr>
+				<th>ID</th><th>Request ID</th><th>Time</th><th>Type</th>
+				<th>Method</th><th>URI</th><th>Status</th><th>Duration (ms)</th>
+				<th>Operation</th><th>Entity</th><th>Entity ID</th><th>Repository Method</th><th>Response Body</th>
+			</tr>
+		</thead>
+		<tbody id="audit-body">
+			<tr><td colspan="13">Loading...</td></tr>
+		</tbody>
+	</table>
+</div>
 
 <script>
 	const statusEl = document.getElementById('status');
 	const formEl = document.getElementById('login-form');
 	const logoutBtn = document.getElementById('logout-btn');
 	const logEl = document.getElementById('log');
+	const auditBodyEl = document.getElementById('audit-body');
+	const refreshAuditBtn = document.getElementById('refresh-audit');
+	const usersBodyEl = document.getElementById('users-body');
+	const createUserForm = document.getElementById('create-user-form');
 
 	function log(message) {
 		logEl.textContent = message + '\n' + logEl.textContent;
@@ -59,6 +120,93 @@
 		}
 	}
 
+	function escapeHtml(value) {
+		return value === null || value === undefined ? '' : String(value)
+			.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+	}
+
+	async function refreshAuditLog() {
+		const res = await fetch('/api/audit-logs');
+		if (res.status !== 200) {
+			auditBodyEl.innerHTML = `<tr><td colspan="12">Login to view the audit log (${res.status}).</td></tr>`;
+			return;
+		}
+		const entries = await res.json();
+		if (entries.length === 0) {
+			auditBodyEl.innerHTML = '<tr><td colspan="12">No audit log entries yet.</td></tr>';
+			return;
+		}
+		auditBodyEl.innerHTML = entries.map(e => `
+			<tr class="type-${e.type}">
+				<td>${e.id}</td>
+				<td>${escapeHtml(e.requestId)}</td>
+				<td>${escapeHtml(e.timestamp)}</td>
+				<td>${escapeHtml(e.type)}</td>
+				<td>${escapeHtml(e.httpMethod)}</td>
+				<td>${escapeHtml(e.uri)}</td>
+				<td>${escapeHtml(e.httpStatus)}</td>
+				<td>${escapeHtml(e.durationMs)}</td>
+				<td>${escapeHtml(e.operation)}</td>
+				<td>${escapeHtml(e.entityType)}</td>
+				<td>${escapeHtml(e.entityId)}</td>
+				<td>${escapeHtml(e.repositoryMethod)}</td>
+				<td class="body">${escapeHtml(e.responseBody)}</td>
+			</tr>
+		`).join('');
+	}
+
+	refreshAuditBtn.addEventListener('click', refreshAuditLog);
+
+	async function refreshUsers() {
+		const res = await fetch('/api/users');
+		if (res.status !== 200) {
+			usersBodyEl.innerHTML = `<tr><td colspan="4">Login to manage users (${res.status}).</td></tr>`;
+			return;
+		}
+		const users = await res.json();
+		usersBodyEl.innerHTML = users.map(u => `
+			<tr>
+				<td>${u.id}</td>
+				<td>${escapeHtml(u.username)}</td>
+				<td>${escapeHtml(u.role)}</td>
+				<td><button class="delete" data-id="${u.id}">Delete</button></td>
+			</tr>
+		`).join('') || '<tr><td colspan="4">No users.</td></tr>';
+	}
+
+	usersBodyEl.addEventListener('click', async (event) => {
+		const id = event.target.dataset.id;
+		if (!id) return;
+		const csrf = await fetchCsrfToken();
+		const res = await fetch(`/api/users/${id}`, {
+			method: 'DELETE',
+			headers: { [csrf.headerName]: csrf.token }
+		});
+		log(`DELETE /api/users/${id} -> ${res.status}`);
+		await refreshUsers();
+		await delayedRefreshAuditLog();
+	});
+
+	createUserForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const csrf = await fetchCsrfToken();
+		const res = await fetch('/api/register', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				[csrf.headerName]: csrf.token
+			},
+			body: JSON.stringify({
+				username: document.getElementById('new-username').value,
+				password: document.getElementById('new-password').value
+			})
+		});
+		log(`POST /api/register -> ${res.status}`);
+		createUserForm.reset();
+		await refreshUsers();
+		await delayedRefreshAuditLog();
+	});
+
 	formEl.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const csrf = await fetchCsrfToken();
@@ -75,6 +223,8 @@
 		});
 		log(`POST /api/login -> ${res.status}`);
 		await refreshStatus();
+		await refreshUsers();
+		await delayedRefreshAuditLog();
 	});
 
 	logoutBtn.addEventListener('click', async () => {
@@ -85,9 +235,19 @@
 		});
 		log(`POST /api/logout -> ${res.status}`);
 		await refreshStatus();
+		await refreshUsers();
+		await delayedRefreshAuditLog();
 	});
 
+	// Audit writes are async, so give the background write a moment to land
+	// before pulling the table.
+	function delayedRefreshAuditLog() {
+		return new Promise(resolve => setTimeout(() => refreshAuditLog().then(resolve), 400));
+	}
+
 	refreshStatus();
+	refreshUsers();
+	refreshAuditLog();
 </script>
 
 </body>
