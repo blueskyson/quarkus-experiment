@@ -1,0 +1,8 @@
+target/
+*.db
+.git/
+.idea/
+.vscode/
+*.iml
+HELP.md
+README.md
