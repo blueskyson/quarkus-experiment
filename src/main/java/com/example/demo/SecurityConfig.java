@@ -43,6 +43,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/hello", "/app.html", "/api/login", "/api/csrf").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
+				.requestMatchers("/jfr-demo/**").permitAll()
 				.anyRequest().authenticated()
 			)
 			.sessionManagement(session -> session

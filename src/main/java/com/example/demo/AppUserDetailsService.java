@@ -1,5 +1,6 @@
 package com.example.demo;
 
+import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -16,6 +17,7 @@ public class AppUserDetailsService implements UserDetailsService {
 	}
 
 	@Override
+	@WithSpan("UserService.loadUserByUsername")
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
 		AppUser appUser = userRepository.findByUsername(username)
 				.orElseThrow(() -> new UsernameNotFoundException("No user named " + username));
