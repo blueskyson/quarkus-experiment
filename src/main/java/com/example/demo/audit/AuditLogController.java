@@ -17,7 +17,7 @@ public class AuditLogController {
 
 	@GetMapping("/api/audit-logs")
 	public List<AuditLog> recent() {
-		return auditLogRepository.findTop50ByOrderByIdDesc();
+		return auditLogRepository.findTop50ByOrderByTimestampDescIdDesc();
 	}
 
 }
