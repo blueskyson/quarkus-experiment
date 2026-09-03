@@ -1,0 +1,30 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: app-gateway
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - {{ .Values.istio.gatewayHost | quote }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: app-vs
+spec:
+  hosts:
+    - {{ .Values.istio.gatewayHost | quote }}
+  gateways:
+    - app-gateway
+  http:
+    - route:
+        - destination:
+            host: app
+            port:
+              number: {{ .Values.service.port }}

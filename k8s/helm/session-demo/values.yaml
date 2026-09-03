@@ -1,0 +1,25 @@
+image:
+  repository: quarkus-experiment-app
+  tag: istio-demo
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+resources:
+  requests:
+    memory: "384Mi"
+    cpu: "250m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+service:
+  port: 80
+  targetPort: 8080
+
+redis:
+  image: redis:7-alpine
+  port: 6379
+
+istio:
+  gatewayHost: "session-demo.local"

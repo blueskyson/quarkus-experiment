@@ -1,0 +1,6 @@
+apiVersion: v2
+name: session-demo
+description: Redis-backed session demo app, for an Istio load-balancing experiment
+type: application
+version: 0.1.0
+appVersion: "1.0"
