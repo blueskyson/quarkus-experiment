@@ -1,6 +1,5 @@
 package com.example.demo;
 
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -20,10 +19,9 @@ public class AppUserDetailsService implements UserDetailsService {
 		AppUser appUser = userRepository.findByUsername(username)
 				.orElseThrow(() -> new UsernameNotFoundException("No user named " + username));
 
-		return User.withUsername(appUser.getUsername())
-				.password(appUser.getPassword())
-				.roles(appUser.getRole())
-				.build();
+		// AppUserPrincipal (vs the framework's User) carries the id so method
+		// security can compare authentication.principal.id against a method arg.
+		return AppUserPrincipal.from(appUser);
 	}
 
 }
