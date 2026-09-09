@@ -1,8 +1,11 @@
-package com.example.demo;
+package com.example.demo.service;
 
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+
+import com.example.demo.model.AppUser;
+import com.example.demo.repository.UserRepository;
 
 /**
  * Demonstrates method-level authorization on the service layer.

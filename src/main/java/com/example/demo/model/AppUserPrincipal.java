@@ -1,4 +1,4 @@
-package com.example.demo;
+package com.example.demo.model;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,7 +31,7 @@ public class AppUserPrincipal implements UserDetails {
 		this.authorities = authorities;
 	}
 
-	static AppUserPrincipal from(AppUser user) {
+	public static AppUserPrincipal from(AppUser user) {
 		return new AppUserPrincipal(user.getId(), user.getUsername(), user.getPassword(),
 				List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
 	}

@@ -13,6 +13,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.demo.model.AppUser;
+import com.example.demo.model.AppUserPrincipal;
+import com.example.demo.repository.UserRepository;
+import com.example.demo.service.UserService;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

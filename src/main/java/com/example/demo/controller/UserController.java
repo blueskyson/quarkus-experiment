@@ -1,4 +1,4 @@
-package com.example.demo;
+package com.example.demo.controller;
 
 import java.util.List;
 
@@ -6,6 +6,10 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.example.demo.model.AppUser;
+import com.example.demo.repository.UserRepository;
+import com.example.demo.service.UserService;
 
 /**
  * Minimal user management for the app.html demo UI — lets the audit log

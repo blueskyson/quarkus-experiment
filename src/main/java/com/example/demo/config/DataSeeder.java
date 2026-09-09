@@ -1,9 +1,12 @@
-package com.example.demo;
+package com.example.demo.config;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+
+import com.example.demo.model.AppUser;
+import com.example.demo.repository.UserRepository;
 
 @Component
 public class DataSeeder implements ApplicationRunner {
